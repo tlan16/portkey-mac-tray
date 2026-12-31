@@ -2,6 +2,10 @@
 
 macOS menu-bar app that shows current-month Portkey usage cost.
 
+![Portkey cost in the menu bar](assets/screenshots/menu-bar.avif)
+
+![Portkey tray menu](assets/screenshots/tray-menu.avif)
+
 ## Features
 
 - Displays aggregated cost in the menu-bar title

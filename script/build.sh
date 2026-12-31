@@ -144,6 +144,19 @@ if [ "$DO_DMG" = true ]; then
     cp "$PROJECT_DIR/assets/icon.icns" "$DMG_STAGING/.VolumeIcon.icns"
   fi
 
+  cat > "$DMG_STAGING/Install.command" <<'EOF'
+#!/usr/bin/env osascript
+tell application "Finder"
+  try
+    duplicate file "PortkeyMacTray.app" of disk "PortkeyMacTray" to folder "Applications" of startup disk with replacing
+    eject disk "PortkeyMacTray"
+  on error errMsg
+    display dialog "Installation failed: " & errMsg buttons {"OK"} default button "OK"
+  end try
+end tell
+EOF
+  chmod +x "$DMG_STAGING/Install.command"
+  
   hdiutil create -volname "$APP_NAME" \
     -srcfolder "$DMG_STAGING" \
     -ov -format UDZO \

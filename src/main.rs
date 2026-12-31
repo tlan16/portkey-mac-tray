@@ -288,9 +288,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     // 6. Forward tray menu events to the winit event loop.
     //     Must be called on the main thread (macOS requirement).
-    tray_icon::menu::MenuEvent::set_event_handler(Some(move |event| {
+    tray_icon::menu::MenuEvent::set_event_handler(Some(std::sync::Arc::new(move |event| {
         let _ = menu_proxy.send_event(AppEvent::MenuEvent(event));
-    }));
+    })));
 
     let mut app = MyApp { 
         tray_icon: None,

@@ -49,7 +49,7 @@ jobs:
           CARGO="$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -n1)"
           [ "$CARGO" = "$VERSION" ] || fail "Cargo.toml version is '$CARGO'"
 
-          LOCK="$(sed -n '/^name = "portkey-mac-tray"$/{n;s/^version = "\(.*\)"$/\1/p}' Cargo.lock)"
+          LOCK="$(awk -F'"' '/^name = "portkey-mac-tray"$/{getline; print $2; exit}' Cargo.lock)"
           [ "$LOCK" = "$VERSION" ] || fail "Cargo.lock version is '$LOCK'"
 
           SCRIPT="$(sed -n 's/^BUNDLE_VERSION="\(.*\)"$/\1/p' script/build.sh)"

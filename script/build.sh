@@ -14,7 +14,7 @@ set -euo pipefail
 APP_NAME="PortkeyMacTray"
 BINARY_NAME="portkey-mac-tray"
 BUNDLE_ID="com.frank-lan.portkey-mac-tray"
-BUNDLE_VERSION="0.1.0"
+BUNDLE_VERSION="0.3.0"
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"

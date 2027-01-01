@@ -55,7 +55,7 @@ Build outputs:
 
 - `target/debug/PortkeyMacTray.app`
 - `target/release/PortkeyMacTray.app`
-- `target/release/PortkeyMacTray-0.1.0.dmg`
+- `target/release/PortkeyMacTray-0.3.0.dmg`
 
 Launch app bundle:
 

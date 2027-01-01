@@ -8,6 +8,11 @@
 #   ./script/build.sh --sign       # release + ad-hoc sign for local use
 #   ./script/build.sh --dmg        # release + build a .dmg installer
 #
+# Options:
+#   --arch arm64|x86_64            # build for a specific architecture
+#                                  # (defaults to the host architecture;
+#                                  #  cross-compiles when they differ)
+#
 set -euo pipefail
 
 # ---- config ---------------------------------------------------------------
@@ -25,6 +30,8 @@ CARGO_FLAGS=""
 DO_RELEASE=false
 DO_DMG=false
 DO_SIGN=false
+ARCH="$(uname -m)"   # host arch: arm64 or x86_64
+NEXT_IS_ARCH=false
 
 # ---- parse args -----------------------------------------------------------
 if [ $# -eq 0 ]; then
@@ -39,14 +46,31 @@ else
       --dmg)     DO_DMG=true ; DO_RELEASE=true ;;
       --sign)    DO_SIGN=true ; DO_RELEASE=true ;;
       --debug)   ;;  # explicit debug build, no extra flags
-      *)
-        echo "Unknown option: $arg"
-        echo "Usage: $0 [--release] [--sign] [--dmg] [--debug]"
-        exit 1
+      --arch)    NEXT_IS_ARCH=true ;;
+      --arch=*)  ARCH="${arg#--arch=}" ;;      *)
+        if [ "${NEXT_IS_ARCH:-}" = true ]; then
+          ARCH="$arg"
+          NEXT_IS_ARCH=false
+        else
+          echo "Unknown option: $arg"
+          echo "Usage: $0 [--release] [--sign] [--dmg] [--debug] [--arch arm64|x86_64]"
+          exit 1
+        fi
         ;;
     esac
   done
 fi
+
+case "$ARCH" in
+  arm64|aarch64)      ARCH="arm64";       CARGO_TARGET="aarch64-apple-darwin" ;;
+  x86_64|amd64)       ARCH="x86_64";      CARGO_TARGET="x86_64-apple-darwin" ;;
+  aarch64-apple-darwin) ARCH="arm64";     CARGO_TARGET="aarch64-apple-darwin" ;;
+  x86_64-apple-darwin)  ARCH="x86_64";    CARGO_TARGET="x86_64-apple-darwin" ;;
+  *)
+    echo "Unsupported arch: $ARCH (expected arm64 or x86_64)"
+    exit 1
+    ;;
+esac
 
 if [ "$DO_RELEASE" = true ]; then
   RELEASE_FLAG="--release"
@@ -54,16 +78,11 @@ if [ "$DO_RELEASE" = true ]; then
 fi
 
 # ---- step 1: cargo build --------------------------------------------------
-echo "==> Building $BINARY_NAME (${BUILD_DIR_NAME}) …"
+echo "==> Building $BINARY_NAME for $CARGO_TARGET (${BUILD_DIR_NAME}) …"
 cd "$PROJECT_DIR"
-cargo build $RELEASE_FLAG
+cargo build $RELEASE_FLAG --target "$CARGO_TARGET"
 
-# Check for cross-compiled target directory first
-if [ -x "$PROJECT_DIR/target/aarch64-apple-darwin/$BUILD_DIR_NAME/$BINARY_NAME" ]; then
-  BINARY_PATH="$PROJECT_DIR/target/aarch64-apple-darwin/$BUILD_DIR_NAME/$BINARY_NAME"
-else
-  BINARY_PATH="$PROJECT_DIR/target/$BUILD_DIR_NAME/$BINARY_NAME"
-fi
+BINARY_PATH="$PROJECT_DIR/target/$CARGO_TARGET/$BUILD_DIR_NAME/$BINARY_NAME"
 
 if [ ! -x "$BINARY_PATH" ]; then
   echo "ERROR: Binary not found"
@@ -71,7 +90,7 @@ if [ ! -x "$BINARY_PATH" ]; then
 fi
 
 # ---- step 2: create .app bundle ------------------------------------------
-APP_BUNDLE="$PROJECT_DIR/target/$BUILD_DIR_NAME/$APP_NAME.app"
+APP_BUNDLE="$PROJECT_DIR/target/$CARGO_TARGET/$BUILD_DIR_NAME/$APP_NAME.app"
 echo "==> Creating app bundle at $APP_BUNDLE …"
 rm -rf "$APP_BUNDLE"
 
@@ -130,8 +149,10 @@ echo "  Or drag to /Applications:  cp -R '$APP_BUNDLE' /Applications/"
 
 # ---- step 5: .dmg installer (optional) ------------------------------------
 if [ "$DO_DMG" = true ]; then
-  DMG_PATH="$PROJECT_DIR/target/$BUILD_DIR_NAME/$APP_NAME-$BUNDLE_VERSION.dmg"
-  DMG_STAGING="$PROJECT_DIR/target/$BUILD_DIR_NAME/dmg-staging"
+  # Name DMGs per-arch so arm64 and x86_64 builds are distinguishable
+  ARCH_TAG="$ARCH"
+  DMG_PATH="$PROJECT_DIR/target/$CARGO_TARGET/$BUILD_DIR_NAME/$APP_NAME-$BUNDLE_VERSION-$ARCH_TAG.dmg"
+  DMG_STAGING="$PROJECT_DIR/target/$CARGO_TARGET/$BUILD_DIR_NAME/dmg-staging"
 
   echo "==> Creating .dmg at $DMG_PATH …"
   rm -rf "$DMG_STAGING"

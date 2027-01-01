@@ -47,15 +47,17 @@ API key menu:
 ./script/build.sh --release
 ./script/build.sh --sign
 ./script/build.sh --dmg
+./script/build.sh --dmg --arch arm64    # Apple Silicon
+./script/build.sh --dmg --arch x86_64   # Intel (cross-compiled on Apple Silicon)
 ```
 
-Running `./script/build.sh` with no arguments creates release app, ad-hoc signs it, and builds DMG.
+Running `./script/build.sh` with no arguments creates release app, ad-hoc signs it, and builds DMG for the host architecture.
 
 Build outputs:
 
-- `target/debug/PortkeyMacTray.app`
-- `target/release/PortkeyMacTray.app`
-- `target/release/PortkeyMacTray-0.3.0.dmg`
+- `target/<target>/debug/PortkeyMacTray.app`
+- `target/<target>/release/PortkeyMacTray.app`
+- `target/<target>/release/PortkeyMacTray-0.3.0-<arch>.dmg`
 
 Launch app bundle:
 

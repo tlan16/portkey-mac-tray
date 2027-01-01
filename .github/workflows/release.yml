@@ -59,18 +59,28 @@ jobs:
 
       # ---- 3. Build and test ---------------------------------------------------
       - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+        with:
+          targets: x86_64-apple-darwin
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - name: Test
         run: cargo test --locked --all-targets
-      - name: Build DMG
-        run: ./script/build.sh --dmg --sign
+      - name: Build DMG (arm64)
+        run: ./script/build.sh --dmg --sign --arch arm64
+      - name: Build DMG (x86_64)
+        run: ./script/build.sh --dmg --sign --arch x86_64
       - name: Compute checksums
         run: |
           set -euo pipefail
           VERSION="${{ steps.version.outputs.version }}"
-          DMG="target/release/PortkeyMacTray-${VERSION}.dmg"
-          [ -f "$DMG" ] || { echo "::error::$DMG not found" >&2; exit 1; }
-          shasum -a 256 "$DMG" > "${DMG}.sha256"
+          for pair in \
+            "aarch64-apple-darwin arm64" \
+            "x86_64-apple-darwin x86_64"; do
+            set -- $pair
+            DMG="target/$1/release/PortkeyMacTray-${VERSION}-$2.dmg"
+            [ -f "$DMG" ] || { echo "::error::$DMG not found" >&2; exit 1; }
+            shasum -a 256 "$DMG" > "${DMG}.sha256"
+            echo "checksummed: $DMG"
+          done
 
       # ---- 4. Ensure GitHub release matches flake.nix version ------------------
       # flake.nix bumped & no release yet -> create v<version> with DMG assets
@@ -81,7 +91,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          python3 script/release-sync.py \
-            "${{ steps.version.outputs.version }}" \
-            "target/release/PortkeyMacTray-${{ steps.version.outputs.version }}.dmg" \
+          VERSION="${{ steps.version.outputs.version }}"
+          python3 script/release-sync.py "$VERSION" \
+            "target/aarch64-apple-darwin/release/PortkeyMacTray-${VERSION}-arm64.dmg" \
+            "target/x86_64-apple-darwin/release/PortkeyMacTray-${VERSION}-x86_64.dmg" \
             --sha "$GITHUB_SHA"

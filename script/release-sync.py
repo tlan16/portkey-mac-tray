@@ -5,13 +5,13 @@ flake.nix is the single source of truth for the project version. This script
 is called from CI on every push to main and makes sure the GitHub release
 (and its tag) are in sync with it:
 
-- flake.nix version has a release already  -> ensure DMG assets are uploaded
+- flake.nix version has a release already  -> ensure assets are uploaded
 - flake.nix version has no release, and no
   newer release exists                      -> create release v<version>
 - a release newer than flake.nix exists      -> fail: version was not bumped
 
 Usage:
-  release-sync.py <version> <dmg-path> [--sha <commit-sha>]
+  release-sync.py <version> <asset>... [--sha <commit-sha>]
 
 Environment:
   GH_TOKEN  - token used for gh CLI calls (set by CI)
@@ -52,7 +52,10 @@ def version_key(version):
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("version", help="version from flake.nix, e.g. 0.3.0")
-    parser.add_argument("dmg", help="path to the built DMG artifact")
+    parser.add_argument(
+        "assets", nargs="+",
+        help="artifact paths to attach to the release",
+    )
     parser.add_argument(
         "--sha",
         default=os.environ.get("GITHUB_SHA", "HEAD"),
@@ -62,18 +65,21 @@ def main():
 
     version = args.version.lstrip("v")
     tag = f"v{version}"
-    dmg = args.dmg
-    checksum = f"{dmg}.sha256"
+    assets = args.assets
+    checksums = [f"{a}.sha256" for a in assets]
     releases = existing_releases()
 
     if tag in releases:
         print(f"Release {tag} already exists; ensuring assets are present")
-        assets = {
+        existing = {
             r["name"] for r in json.loads(
                 sh("gh", "release", "view", tag, "--json", "assets")
             )["assets"]
         }
-        missing = [a for a in (dmg, checksum) if os.path.basename(a) not in assets]
+        missing = [
+            a for a in assets + checksums
+            if os.path.basename(a) not in existing
+        ]
         if missing:
             print(f"Uploading missing assets: {', '.join(missing)}")
             sh("gh", "release", "upload", tag, *missing, "--clobber")
@@ -94,7 +100,7 @@ def main():
     print(f"Creating release {tag} at {args.sha}")
     sh(
         "gh", "release", "create", tag,
-        dmg, checksum,
+        *assets, *checksums,
         "--target", args.sha,
         "--title", f"PortkeyMacTray {tag}",
         "--generate-notes",
